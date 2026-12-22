@@ -78,6 +78,9 @@ export const useGlobalSearch = ({
             throw new Error(`Unknown plugin: ${_plugin.id}`);
           }
           const res = await plugin.searchNovels(searchText, 1);
+          if (lastSearch.current !== searchText) {
+            return;
+          }
 
           setSearchResults(prevState =>
             prevState
@@ -89,6 +92,9 @@ export const useGlobalSearch = ({
               .sort(novelResultSorter),
           );
         } catch (error: any) {
+          if (lastSearch.current !== searchText) {
+            return;
+          }
           const errorMessage = error?.message || String(error);
           setSearchResults(prevState =>
             prevState

@@ -173,3 +173,13 @@ const loadSavedPage = async (url: string) => {
 /** The saved copy when there is one, so it opens instantly and offline. */
 export const loadFandomPage = async (url: string) =>
   (await loadSavedPage(url)) ?? fetchFandomPage(url);
+
+/** Fetches the live page, updating its saved copy in the background. */
+export const refreshFandomPage = async (url: string) => {
+  const page = await fetchFandomPage(url);
+  const key = savedPageKey(page.url);
+  if (key && getSavedPages()[key]) {
+    savePageOffline(page).catch(() => {});
+  }
+  return page;
+};

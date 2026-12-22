@@ -11,7 +11,7 @@ import {
 } from '@components';
 import { useTheme } from '@hooks/persisted';
 import { getString } from '@i18n/translations';
-import { formatBackupSize } from '@screens/settings/SettingsBackupScreen/Components/RemoteBackupSteps';
+import { formatFileSize } from '@utils/formatFileSize';
 import {
   removeAllSavedPages,
   removeSavedPage,
@@ -31,7 +31,7 @@ const FandomSavedPagesScreen = ({ navigation }: FandomSavedPagesProps) => {
     () => Object.values(savedPages).sort((a, b) => b.savedAt - a.savedAt),
     [savedPages],
   );
-  const totalSize = formatBackupSize(
+  const totalSize = formatFileSize(
     pages.reduce((total, page) => total + page.size, 0),
   );
 
@@ -57,7 +57,7 @@ const FandomSavedPagesScreen = ({ navigation }: FandomSavedPagesProps) => {
           numberOfLines={1}
           style={[styles.subtitle, { color: theme.onSurfaceVariant }]}
         >
-          {`${wikiHost(item.url)} · ${formatBackupSize(item.size)}`}
+          {`${wikiHost(item.url)} · ${formatFileSize(item.size)}`}
         </Text>
       </View>
       <IconButtonV2

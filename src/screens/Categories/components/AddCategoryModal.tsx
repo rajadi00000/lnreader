@@ -31,6 +31,15 @@ const AddCategoryModal: React.FC<AddCategoryModalProps> = ({
 }) => {
   const theme = useTheme();
   const [categoryName, setCategoryName] = useState(category?.name || '');
+  const [wasVisible, setWasVisible] = useState(visible);
+
+  // The dialog stays mounted, so start from the current name on every open.
+  if (visible !== wasVisible) {
+    setWasVisible(visible);
+    if (visible) {
+      setCategoryName(category?.name || '');
+    }
+  }
 
   function close() {
     setCategoryName('');
@@ -67,7 +76,9 @@ const AddCategoryModal: React.FC<AddCategoryModalProps> = ({
           disabled={!categoryName.trim()}
           onPress={async () => {
             const normalizedName = categoryName.trim();
-            if (isCategoryNameDuplicate(normalizedName)) {
+            if (isEditMode && normalizedName === category?.name) {
+              close();
+            } else if (isCategoryNameDuplicate(normalizedName)) {
               showToast(getString('categories.duplicateError'));
             } else {
               if (isEditMode && category) {

@@ -10,6 +10,7 @@ import TrackerLoginDialog from './components/TrackerLoginDialog';
 import { authenticateWithCredentials as mangaUpdatesAuth } from '@services/Trackers/mangaUpdates';
 import { authenticateWithCredentials as kitsuAuth } from '@services/Trackers/kitsu';
 import { showToast } from '@utils/showToast';
+import { getErrorMessage } from '@utils/error';
 
 const TrackerLogo = ({ source }: { source: ImageSourcePropType }) => (
   <Image source={source} style={styles.trackerLogo} fadeDuration={0} />
@@ -107,9 +108,13 @@ const TrackerScreen = ({ navigation }: TrackerSettingsScreenProps) => {
                 if (isTrackerAuthenticated('AniList')) {
                   showModal('AniList');
                 } else {
-                  const auth = await getTracker('AniList').authenticate();
-                  if (auth) {
-                    setTracker('AniList', auth);
+                  try {
+                    const auth = await getTracker('AniList').authenticate();
+                    if (auth) {
+                      setTracker('AniList', auth);
+                    }
+                  } catch (error) {
+                    showToast(getErrorMessage(error));
                   }
                 }
               }}
@@ -125,9 +130,13 @@ const TrackerScreen = ({ navigation }: TrackerSettingsScreenProps) => {
                 if (isTrackerAuthenticated('MyAnimeList')) {
                   showModal('MyAnimeList');
                 } else {
-                  const auth = await getTracker('MyAnimeList').authenticate();
-                  if (auth) {
-                    setTracker('MyAnimeList', auth);
+                  try {
+                    const auth = await getTracker('MyAnimeList').authenticate();
+                    if (auth) {
+                      setTracker('MyAnimeList', auth);
+                    }
+                  } catch (error) {
+                    showToast(getErrorMessage(error));
                   }
                 }
               }}
@@ -188,8 +197,12 @@ const TrackerScreen = ({ navigation }: TrackerSettingsScreenProps) => {
                         const revalidate =
                           getTracker('MyAnimeList')?.revalidate;
                         if (revalidate && trackerAuth) {
-                          const auth = await revalidate(trackerAuth.auth);
-                          setTracker('MyAnimeList', auth);
+                          try {
+                            const auth = await revalidate(trackerAuth.auth);
+                            setTracker('MyAnimeList', auth);
+                          } catch (error) {
+                            showToast(getErrorMessage(error));
+                          }
                         }
                       }}
                       theme={theme}

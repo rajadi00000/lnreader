@@ -18,6 +18,7 @@ import {
 } from '@services/backup/options';
 import type { ThemeColors } from '@theme/types';
 import { formatDate } from '@utils/dateFormat';
+import { formatFileSize } from '@utils/formatFileSize';
 import { showToast } from '@utils/showToast';
 import { BackupOptionsList } from './BackupOptions';
 
@@ -27,25 +28,6 @@ export interface RemoteBackupListItem {
   lastModified?: string;
   size?: number;
 }
-
-export const formatBackupSize = (bytes?: number): string | undefined => {
-  if (bytes === undefined || !Number.isFinite(bytes) || bytes < 0) {
-    return undefined;
-  }
-  if (bytes < 1024) {
-    return `${bytes} B`;
-  }
-  const kb = bytes / 1024;
-  if (kb < 1024) {
-    return `${kb.toFixed(kb >= 100 ? 0 : 1)} KB`;
-  }
-  const mb = kb / 1024;
-  if (mb < 1024) {
-    return `${mb.toFixed(mb >= 100 ? 0 : 1)} MB`;
-  }
-  const gb = mb / 1024;
-  return `${gb.toFixed(2)} GB`;
-};
 
 export const getErrorMessage = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
@@ -244,7 +226,7 @@ export function RemoteRestoreBackupStep<Item extends RemoteBackupListItem>({
                 formatDate(item.lastModified, dateFormat, relativeTimestamps),
               );
             }
-            const formattedSize = formatBackupSize(item.size);
+            const formattedSize = formatFileSize(item.size);
             if (formattedSize) {
               parts.push(formattedSize);
             }

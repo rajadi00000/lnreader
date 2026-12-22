@@ -28,9 +28,9 @@ const DeleteCategoryModal: React.FC<DeleteCategoryModalProps> = ({
       }"?`}
       visible={visible}
       onDismiss={closeModal}
-      onConfirm={() => {
-        deleteCategoryById(category);
-        void onSuccess();
+      onConfirm={async () => {
+        await deleteCategoryById(category);
+        await onSuccess();
       }}
     />
   );

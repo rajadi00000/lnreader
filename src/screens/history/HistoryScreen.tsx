@@ -21,6 +21,8 @@ import HistorySkeletonLoading from './components/HistorySkeletonLoading';
 import RemoveHistoryDialog from './components/RemoveHistoryDialog';
 import { HistoryScreenProps } from '@navigators/types';
 import { formatDate } from '@utils/dateFormat';
+import { getErrorMessage } from '@utils/error';
+import { showToast } from '@utils/showToast';
 
 const HistoryScreen = ({ navigation }: HistoryScreenProps) => {
   const theme = useTheme();
@@ -88,10 +90,14 @@ const HistoryScreen = ({ navigation }: HistoryScreenProps) => {
   const removeHistory = async (resetAllChapters: boolean) => {
     if (!historyToRemove) return;
 
-    if (resetAllChapters) {
-      await removeNovelFromHistory(historyToRemove.novelId);
-    } else {
-      await removeChapterFromHistory(historyToRemove.id);
+    try {
+      if (resetAllChapters) {
+        await removeNovelFromHistory(historyToRemove.novelId);
+      } else {
+        await removeChapterFromHistory(historyToRemove.id);
+      }
+    } catch (removeError) {
+      showToast(getErrorMessage(removeError));
     }
   };
 

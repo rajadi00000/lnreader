@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Share, StyleSheet, View } from 'react-native';
 import { Appbar as PaperAppbar } from 'react-native-paper';
 import WebView from 'react-native-webview';
@@ -25,6 +25,7 @@ import {
 } from './fandomApi';
 import {
   loadFandomPage,
+  refreshFandomPage,
   removeSavedPage,
   savedPageKey,
   savePageOffline,
@@ -32,6 +33,7 @@ import {
 } from './offlinePages';
 import { FandomWikiScreenProps } from './types';
 import { buildWikiHtml } from './wikiHtml';
+import { registerWikiImages } from './WikiImageViewer';
 
 type LoadResult = { page: FandomPage } | { error: unknown };
 
@@ -67,6 +69,8 @@ const FandomWikiScreen = ({ route, navigation }: FandomWikiScreenProps) => {
   const theme = useTheme();
   const [history, setHistory] = useState([route.params.url]);
   const [results, setResults] = useState<Record<string, LoadResult>>({});
+  // URLs to load from the network even when a saved copy exists.
+  const refreshing = useRef(new Set<string>());
 
   const currentUrl = history[history.length - 1];
   const result = results[currentUrl];
@@ -76,7 +80,10 @@ const FandomWikiScreen = ({ route, navigation }: FandomWikiScreenProps) => {
     if (result) {
       return;
     }
-    loadFandomPage(currentUrl).then(
+    const load = refreshing.current.delete(currentUrl)
+      ? refreshFandomPage
+      : loadFandomPage;
+    load(currentUrl).then(
       loaded =>
         setResults(prev => ({ ...prev, [currentUrl]: { page: loaded } })),
       error => setResults(prev => ({ ...prev, [currentUrl]: { error } })),
@@ -85,13 +92,24 @@ const FandomWikiScreen = ({ route, navigation }: FandomWikiScreenProps) => {
 
   const retry = (url: string) => setResults(({ [url]: _, ...rest }) => rest);
 
+  const refresh = () => {
+    refreshing.current.add(currentUrl);
+    retry(currentUrl);
+  };
+
   const goBack = useCallback(() => {
     if (history.length > 1) {
-      setHistory(prev => prev.slice(0, -1));
+      const remaining = history.slice(0, -1);
+      const left = history[history.length - 1];
+      setHistory(remaining);
+      // Pages can be large (saved ones embed their images), so drop left ones.
+      if (!remaining.includes(left)) {
+        setResults(({ [left]: _, ...rest }) => rest);
+      }
     } else {
       navigation.goBack();
     }
-  }, [history.length, navigation]);
+  }, [history, navigation]);
   // Handlers of the screen underneath (e.g. the reader) would otherwise get the press.
   useBackHandler(
     useCallback(() => {
@@ -108,7 +126,10 @@ const FandomWikiScreen = ({ route, navigation }: FandomWikiScreenProps) => {
   const savedPages = useSavedPages();
   const pageKey = page ? savedPageKey(page.url) : undefined;
   const isSaved = !!pageKey && !!savedPages[pageKey];
-  const [saving, setSaving] = useState(false);
+  const [savingKeys, setSavingKeys] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
+  const saving = !!pageKey && savingKeys.has(pageKey);
   const [menuVisible, setMenuVisible] = useState(false);
 
   const toggleSaved = async () => {
@@ -120,7 +141,7 @@ const FandomWikiScreen = ({ route, navigation }: FandomWikiScreenProps) => {
       showToast(getString('novelScreen.fandom.savedRemoved'));
       return;
     }
-    setSaving(true);
+    setSavingKeys(prev => new Set(prev).add(pageKey));
     showToast(getString('novelScreen.fandom.saving'));
     try {
       await savePageOffline(page);
@@ -128,7 +149,11 @@ const FandomWikiScreen = ({ route, navigation }: FandomWikiScreenProps) => {
     } catch {
       showToast(getString('novelScreen.fandom.saveFailed'));
     } finally {
-      setSaving(false);
+      setSavingKeys(prev => {
+        const next = new Set(prev);
+        next.delete(pageKey);
+        return next;
+      });
     }
   };
 
@@ -139,20 +164,20 @@ const FandomWikiScreen = ({ route, navigation }: FandomWikiScreenProps) => {
 
   const handleRequest = useCallback(
     (from: FandomPage, { url }: ShouldStartLoadRequest) => {
-      if (url === from.url || /^(about|data):/.test(url)) {
+      if (url === from.url || /^about:/.test(url)) {
         return true;
       }
       const imageIndex = findFandomImageIndex(from.images, url);
       if (imageIndex >= 0) {
         navigation.navigate('WikiImageViewer', {
-          images: from.images,
+          imageSetId: registerWikiImages(from.images),
           index: imageIndex,
         });
         return false;
       }
       if (isFandomImageUrl(url)) {
         navigation.navigate('WikiImageViewer', {
-          images: [{ url }],
+          imageSetId: registerWikiImages([{ url }]),
           index: 0,
         });
         return false;
@@ -246,6 +271,10 @@ const FandomWikiScreen = ({ route, navigation }: FandomWikiScreenProps) => {
             />
           }
         >
+          <Menu.Item
+            title={getString('webview.refresh')}
+            onPress={() => runMenuAction(refresh)}
+          />
           <Menu.Item
             title={getString('novelScreen.fandom.savedPages')}
             onPress={() =>

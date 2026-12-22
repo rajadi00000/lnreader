@@ -1,6 +1,5 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '@navigators/types';
-import type { FandomImage } from './fandomApi';
 
 export type FandomWikiParamList = {
   FandomWikiScreen: {
@@ -8,7 +7,7 @@ export type FandomWikiParamList = {
     title?: string;
   };
   WikiImageViewer: {
-    images: FandomImage[];
+    imageSetId: number;
     index: number;
   };
   FandomSavedPages: undefined;

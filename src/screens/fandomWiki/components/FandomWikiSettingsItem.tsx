@@ -5,7 +5,7 @@ import { List } from '@components';
 import { useTheme } from '@hooks/persisted';
 import { getString } from '@i18n/translations';
 import type { RootStackParamList } from '@navigators/types';
-import { formatBackupSize } from '@screens/settings/SettingsBackupScreen/Components/RemoteBackupSteps';
+import { formatFileSize } from '@utils/formatFileSize';
 import { useSavedPages } from '../offlinePages';
 
 /** Settings entry for the space taken by wiki pages saved for offline reading. */
@@ -23,7 +23,7 @@ const FandomWikiSettingsItem = () => {
         pages.length
           ? getString('novelScreen.fandom.savedSummary', {
               pages: pages.length,
-              size: formatBackupSize(size),
+              size: formatFileSize(size),
             })
           : getString('novelScreen.fandom.noSavedPages')
       }

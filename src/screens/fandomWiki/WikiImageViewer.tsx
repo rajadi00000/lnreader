@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   FlatList,
   type NativeScrollEvent,
@@ -22,17 +22,42 @@ import ZoomableImage from './components/ZoomableImage';
 
 const CHROME_COLOR = '#ffffff';
 
+// Kept out of navigation params since saved copies embed whole images.
+const imageSets = new Map<number, FandomImage[]>();
+let nextImageSetId = 0;
+
+export const registerWikiImages = (images: FandomImage[]) => {
+  const id = nextImageSetId++;
+  imageSets.set(id, images);
+  return id;
+};
+
 const WikiImageViewer = ({ route, navigation }: WikiImageViewerProps) => {
-  const { images, index: initialIndex } = route.params;
+  const { imageSetId, index: initialIndex } = route.params;
+  const [images] = useState(() => imageSets.get(imageSetId) ?? []);
   const theme = useTheme();
   const { width, height } = useWindowDimensions();
   const { top, bottom } = useSafeAreaInsets();
   const [index, setIndex] = useState(initialIndex);
   const [zoomed, setZoomed] = useState(false);
   const [chromeVisible, setChromeVisible] = useState(true);
+  const listRef = useRef<FlatList<FandomImage>>(null);
 
   const image = images[index];
   const toggleChrome = useCallback(() => setChromeVisible(v => !v), []);
+
+  useEffect(() => () => void imageSets.delete(imageSetId), [imageSetId]);
+
+  useEffect(() => {
+    if (!images.length) {
+      navigation.goBack();
+    }
+  }, [images.length, navigation]);
+
+  // Paging offsets depend on the width, so stay on the same image after rotating.
+  useEffect(() => {
+    listRef.current?.scrollToOffset({ offset: index * width, animated: false });
+  }, [index, width]);
 
   useBackHandler(
     useCallback(() => {
@@ -45,9 +70,14 @@ const WikiImageViewer = ({ route, navigation }: WikiImageViewerProps) => {
     setIndex(Math.round(event.nativeEvent.contentOffset.x / width));
   };
 
+  if (!image) {
+    return <View style={styles.container} />;
+  }
+
   return (
     <View style={styles.container}>
       <FlatList<FandomImage>
+        ref={listRef}
         data={images}
         horizontal
         pagingEnabled
