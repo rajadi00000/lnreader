@@ -587,6 +587,12 @@ export interface StringMap {
   'novelScreen.epub.noNovelSelected': 'string';
   'novelScreen.epub.preparingExport': 'string';
   'novelScreen.epub.savingExport': 'string';
+  'novelScreen.fandom.description': 'string';
+  'novelScreen.fandom.invalidUrl': 'string';
+  'novelScreen.fandom.notFound': 'string';
+  'novelScreen.fandom.searching': 'string';
+  'novelScreen.fandom.title': 'string';
+  'novelScreen.fandom.wiki': 'string';
   'novelScreen.coverSaved': 'string';
   'novelScreen.coverNotSaved': 'string';
   'novelScreen.deleteChapterError': 'string';

@@ -682,6 +682,14 @@
       "preparingExport": "Preparing EPUB",
       "savingExport": "Saving EPUB"
     },
+    "fandom": {
+      "description": "Link to this novel's Fandom wiki. Leave empty to remove it.",
+      "invalidUrl": "Enter a fandom.com link",
+      "notFound": "No Fandom wiki found for this novel",
+      "searching": "Looking for a Fandom wiki…",
+      "title": "Fandom wiki",
+      "wiki": "Wiki"
+    },
     "coverSaved": "Cover saved",
     "coverNotSaved": "Cover not saved",
     "deleteChapterError": "Can't delete the chapter folder",

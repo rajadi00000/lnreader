@@ -1,6 +1,7 @@
-import React, { memo } from 'react';
+import React, { memo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import MaterialCommunityIcons from '@react-native-vector-icons/material-design-icons';
+import { useMMKVString } from 'react-native-mmkv';
 
 import { NovelInfo } from '@database/types';
 import { useNavigation } from '@react-navigation/native';
@@ -19,7 +20,12 @@ import {
   toLocalDay,
 } from '@services/updates/releaseSchedule';
 import { setNovelFetchInterval } from '@services/updates/novelSchedule';
+import { fandomSearchUrl, findFandomWiki } from '@services/fandom';
+import { showToast } from '@utils/showToast';
 import NextUpdateDialog from './NextUpdateDialog';
+import FandomWikiDialog from './FandomWikiDialog';
+
+const FANDOM_WIKI_PREFIX = 'FANDOM_WIKI';
 
 const NButton = ({
   onPress,
@@ -94,6 +100,45 @@ const NovelScreenButtonGroup: React.FC<NovelScreenButtonGroupProps> = ({
       isNovel: true,
     });
   };
+  const [fandomUrl, setFandomUrl] = useMMKVString(
+    `${FANDOM_WIKI_PREFIX}_${novel.pluginId}_${novel.path}`,
+  );
+  const [searchingFandom, setSearchingFandom] = useState(false);
+  const fandomDialog = useBoolean();
+
+  const openFandomPage = (url: string) =>
+    navigate('WebviewScreen', {
+      name: novel.name,
+      url,
+      pluginId: '',
+    });
+  const handleOpenFandomWiki = async () => {
+    if (fandomUrl) {
+      openFandomPage(fandomUrl);
+      return;
+    }
+    if (searchingFandom) return;
+    setSearchingFandom(true);
+    showToast(getString('novelScreen.fandom.searching'));
+    const found = await findFandomWiki(novel.name);
+    setSearchingFandom(false);
+    if (found) {
+      setFandomUrl(found);
+      openFandomPage(found);
+    } else {
+      showToast(getString('novelScreen.fandom.notFound'));
+      fandomDialog.setTrue();
+    }
+  };
+  const handleSaveFandomUrl = (url: string | undefined) => {
+    setFandomUrl(url);
+    fandomDialog.setFalse();
+  };
+  const handleSearchFandom = () => {
+    fandomDialog.setFalse();
+    openFandomPage(fandomSearchUrl(novel.name));
+  };
+
   const handleMigrateNovel = () =>
     novel.id !== 'NO_ID' &&
     navigate('MigrateNovel', {
@@ -183,7 +228,23 @@ const NovelScreenButtonGroup: React.FC<NovelScreenButtonGroupProps> = ({
             label={'WebView'}
           />
         ) : null}
+        <Button
+          theme={theme}
+          onPress={handleOpenFandomWiki}
+          onLongPress={fandomDialog.setTrue}
+          icon="book-open-page-variant-outline"
+          label={getString('novelScreen.fandom.wiki')}
+          color={fandomUrl ? theme.primary : undefined}
+        />
       </View>
+      {fandomDialog.value ? (
+        <FandomWikiDialog
+          fandomUrl={fandomUrl}
+          onDismiss={fandomDialog.setFalse}
+          onSave={handleSaveFandomUrl}
+          onSearch={handleSearchFandom}
+        />
+      ) : null}
       {showNextUpdate && nextUpdateDialog.value ? (
         <NextUpdateDialog
           visible
