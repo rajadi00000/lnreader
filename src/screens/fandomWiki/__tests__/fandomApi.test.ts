@@ -1,4 +1,5 @@
 import {
+  fandomNovelKey,
   fandomPageUrl,
   fandomSlugCandidates,
   fetchFandomPage,
@@ -33,6 +34,16 @@ describe('fandom', () => {
     expect(fandomSlugCandidates('全职高手')).toEqual([]);
   });
 
+  it('gives a novel the same link key across sources', () => {
+    expect(fandomNovelKey('The Beginning After The End (WN)')).toBe(
+      fandomNovelKey('Beginning after the End'),
+    );
+    expect(fandomNovelKey('Shadow Slave')).not.toBe(
+      fandomNovelKey('Shadow Slave 2'),
+    );
+    expect(fandomNovelKey(' 全职高手 ')).toBe('全职高手');
+  });
+
   it('only accepts https fandom.com links', () => {
     expect(isFandomUrl('https://shadowslave.fandom.com/wiki/Main')).toBe(true);
     expect(isFandomUrl('https://fandom.com.evil.example/')).toBe(false);
@@ -56,6 +67,22 @@ describe('fandom', () => {
     mockFetch.mockRejectedValue(new Error('network'));
 
     await expect(findFandomWiki('Unknown Novel')).resolves.toBeUndefined();
+  });
+
+  it('gives up on requests that hang', async () => {
+    jest.useFakeTimers();
+    mockFetch.mockImplementation(
+      (_url: string, { signal }: { signal: AbortSignal }) =>
+        new Promise((_, reject) =>
+          signal.addEventListener('abort', () => reject(new Error('Aborted'))),
+        ),
+    );
+
+    const loading = fetchFandomPage('https://shadowslave.fandom.com/wiki/A');
+    jest.advanceTimersByTime(15000);
+
+    await expect(loading).rejects.toThrow('Request timed out');
+    jest.useRealTimers();
   });
 
   it('parses wiki page links', () => {

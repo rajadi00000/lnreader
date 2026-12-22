@@ -64,6 +64,7 @@ const WikiImageViewer = ({ route, navigation }: WikiImageViewerProps) => {
         renderItem={({ item }) => (
           <ZoomableImage
             uri={item.url}
+            fallbackUri={item.savedUrl}
             width={width}
             height={height}
             onZoomChange={setZoomed}

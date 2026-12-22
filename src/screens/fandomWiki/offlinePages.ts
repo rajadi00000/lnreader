@@ -1,0 +1,175 @@
+import { useMMKVObject } from 'react-native-mmkv';
+import NativeFile from '@modules/native-file';
+import { getMMKVObject, MMKVStorage, setMMKVObject } from '@utils/mmkv/mmkv';
+import { ROOT_STORAGE } from '@utils/Storages';
+import {
+  FandomPage,
+  fetchFandomPage,
+  fetchWithTimeout,
+  imageKey,
+  isFandomImageUrl,
+  parseFandomUrl,
+} from './fandomApi';
+
+const SAVED_PAGES_KEY = 'FANDOM_SAVED_PAGES';
+const SAVED_PAGES_DIR = `${ROOT_STORAGE}/FandomWiki`;
+const IMAGE_DOWNLOAD_CONCURRENCY = 4;
+
+export interface SavedPageInfo {
+  key: string;
+  title: string;
+  url: string;
+  file: string;
+  size: number;
+  savedAt: number;
+}
+
+type SavedPages = Record<string, SavedPageInfo>;
+
+const getSavedPages = () => getMMKVObject<SavedPages>(SAVED_PAGES_KEY) ?? {};
+
+const setSavedPages = (pages: SavedPages) =>
+  setMMKVObject(SAVED_PAGES_KEY, pages);
+
+export const useSavedPages = () => {
+  const [pages] = useMMKVObject<SavedPages>(SAVED_PAGES_KEY, MMKVStorage);
+  return pages ?? {};
+};
+
+/** Identifies a page regardless of how its link was written. */
+export const savedPageKey = (url: string) => {
+  const ref = parseFandomUrl(url);
+  return ref?.title ? `${ref.wikiUrl}|${ref.title}` : undefined;
+};
+
+const hash = (text: string) => {
+  let value = 5381;
+  for (let i = 0; i < text.length; i++) {
+    value = (value * 33) ^ text.charCodeAt(i);
+  }
+  return (value >>> 0).toString(36);
+};
+
+const deleteFile = async (path: string) => {
+  try {
+    await NativeFile.unlink(path);
+  } catch {
+    // Already gone.
+  }
+};
+
+const decodeAmp = (url: string) => url.replace(/&amp;/g, '&');
+
+const toDataUri = async (url: string) => {
+  const res = await fetchWithTimeout(url);
+  if (!res.ok) {
+    throw new Error(`HTTP ${res.status}`);
+  }
+  const type = res.headers.get('content-type') ?? 'image/png';
+  const blob = await res.blob();
+  const dataUri = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+  return dataUri.replace(/^data:[^;,]*/, `data:${type}`);
+};
+
+// Images are embedded in the page so it shows fully without a connection.
+const embedImages = async (page: FandomPage): Promise<FandomPage> => {
+  const sources = [
+    ...new Set(
+      [...page.html.matchAll(/<img\b[^>]*\ssrc="([^"]+)"/g)]
+        .map(match => match[1])
+        .filter(src => isFandomImageUrl(decodeAmp(src))),
+    ),
+  ];
+  const embedded = new Map<string, string>();
+  for (let i = 0; i < sources.length; i += IMAGE_DOWNLOAD_CONCURRENCY) {
+    await Promise.all(
+      sources.slice(i, i + IMAGE_DOWNLOAD_CONCURRENCY).map(async src => {
+        try {
+          embedded.set(src, await toDataUri(decodeAmp(src)));
+        } catch {
+          // Left as a link; it still shows when online.
+        }
+      }),
+    );
+  }
+  const html = page.html.replace(/<img\b[^>]*>/g, tag => {
+    const src = tag.match(/\ssrc="([^"]+)"/)?.[1];
+    const dataUri = src ? embedded.get(src) : undefined;
+    return dataUri
+      ? tag
+          .replace(/\ssrc="[^"]*"/, () => ` src="${dataUri}"`)
+          .replace(/\ssrcset="[^"]*"/, '')
+      : tag;
+  });
+  const byImage = new Map(
+    [...embedded].map(([src, dataUri]) => [imageKey(decodeAmp(src)), dataUri]),
+  );
+  return {
+    ...page,
+    html,
+    images: page.images.map(image => ({
+      ...image,
+      savedUrl: image.savedUrl ?? byImage.get(imageKey(image.url)),
+    })),
+  };
+};
+
+export const savePageOffline = async (page: FandomPage) => {
+  const key = savedPageKey(page.url);
+  if (!key) {
+    throw new Error(`Cannot save ${page.url}`);
+  }
+  const offline = await embedImages(page);
+  await NativeFile.mkdir(SAVED_PAGES_DIR);
+  const file = `${SAVED_PAGES_DIR}/${hash(key)}.json`;
+  await NativeFile.writeFile(file, JSON.stringify(offline));
+  const size = await NativeFile.fileSize(file);
+  setSavedPages({
+    ...getSavedPages(),
+    [key]: {
+      key,
+      title: page.title,
+      url: page.url,
+      file,
+      size,
+      savedAt: Date.now(),
+    },
+  });
+};
+
+export const removeSavedPage = async (key: string) => {
+  const { [key]: removed, ...rest } = getSavedPages();
+  if (!removed) {
+    return;
+  }
+  setSavedPages(rest);
+  await deleteFile(removed.file);
+};
+
+export const removeAllSavedPages = async () => {
+  const pages = Object.values(getSavedPages());
+  setSavedPages({});
+  await Promise.all(pages.map(page => deleteFile(page.file)));
+};
+
+const loadSavedPage = async (url: string) => {
+  const key = savedPageKey(url);
+  const info = key ? getSavedPages()[key] : undefined;
+  if (!info) {
+    return undefined;
+  }
+  try {
+    return JSON.parse(await NativeFile.readFile(info.file)) as FandomPage;
+  } catch {
+    return undefined;
+  }
+};
+
+/** The saved copy when there is one, so it opens instantly and offline. */
+export const loadFandomPage = async (url: string) =>
+  (await loadSavedPage(url)) ?? fetchFandomPage(url);

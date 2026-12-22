@@ -27,6 +27,7 @@ import { store } from '@plugins/helpers/storage';
 import NativeDoh, { DohProviderId } from '@modules/native-doh';
 import DohProviderDialog, { DOH_PROVIDERS } from './DohProviderDialog';
 import { shareCrashLogs } from '@services/crashLogs';
+import FandomWikiSettingsItem from '@screens/fandomWiki/components/FandomWikiSettingsItem';
 
 const AdvancedSettings = ({ navigation }: AdvancedSettingsScreenProps) => {
   const theme = useTheme();
@@ -143,6 +144,7 @@ const AdvancedSettings = ({ navigation }: AdvancedSettingsScreenProps) => {
             onPress={showDeleteReadChaptersDialog}
             theme={theme}
           />
+          <FandomWikiSettingsItem />
         </List.Section>
         <List.Section>
           <List.SubHeader theme={theme}>

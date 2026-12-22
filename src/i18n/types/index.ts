@@ -593,6 +593,17 @@ export interface StringMap {
   'novelScreen.fandom.searching': 'string';
   'novelScreen.fandom.title': 'string';
   'novelScreen.fandom.wiki': 'string';
+  'novelScreen.fandom.savePage': 'string';
+  'novelScreen.fandom.removeSaved': 'string';
+  'novelScreen.fandom.saving': 'string';
+  'novelScreen.fandom.saved': 'string';
+  'novelScreen.fandom.savedRemoved': 'string';
+  'novelScreen.fandom.saveFailed': 'string';
+  'novelScreen.fandom.savedPages': 'string';
+  'novelScreen.fandom.savedSummary': 'string';
+  'novelScreen.fandom.noSavedPages': 'string';
+  'novelScreen.fandom.deleteAll': 'string';
+  'novelScreen.fandom.deleteAllConfirm': 'string';
   'novelScreen.coverSaved': 'string';
   'novelScreen.coverNotSaved': 'string';
   'novelScreen.deleteChapterError': 'string';

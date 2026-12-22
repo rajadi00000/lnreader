@@ -14,6 +14,8 @@ const DOUBLE_TAP_SCALE = 2.5;
 
 interface ZoomableImageProps {
   uri: string;
+  /** Saved copy, shown while loading and when offline. */
+  fallbackUri?: string;
   width: number;
   height: number;
   onZoomChange: (zoomed: boolean) => void;
@@ -28,12 +30,14 @@ const clamp = (value: number, size: number, scale: number) => {
 
 const ZoomableImage = ({
   uri,
+  fallbackUri,
   width,
   height,
   onZoomChange,
   onTap,
 }: ZoomableImageProps) => {
   const [zoomed, setZoomed] = useState(false);
+  const [failed, setFailed] = useState(false);
   const scale = useSharedValue(1);
   const savedScale = useSharedValue(1);
   const translateX = useSharedValue(0);
@@ -123,7 +127,9 @@ const ZoomableImage = ({
     <GestureDetector gesture={gesture}>
       <Animated.View style={[{ width, height }, animatedStyle]}>
         <Image
-          source={{ uri }}
+          source={{ uri: failed && fallbackUri ? fallbackUri : uri }}
+          placeholder={fallbackUri ? { uri: fallbackUri } : undefined}
+          onError={() => setFailed(true)}
           style={styles.image}
           contentFit="contain"
           transition={150}

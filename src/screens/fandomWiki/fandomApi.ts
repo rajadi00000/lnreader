@@ -5,14 +5,16 @@ export const isFandomUrl = (url: string) => FANDOM_URL.test(url);
 export const fandomSearchUrl = (novelName: string) =>
   `https://community.fandom.com/wiki/Special:SearchCommunity?query=${encodeURIComponent(novelName)}`;
 
+const titleWords = (novelName: string) =>
+  novelName
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\s*[([].*$/, '')
+    .match(/[a-z0-9]+/g) ?? [];
+
 export const fandomSlugCandidates = (novelName: string): string[] => {
-  const words =
-    novelName
-      .normalize('NFKD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .toLowerCase()
-      .replace(/\s*[([].*$/, '')
-      .match(/[a-z0-9]+/g) ?? [];
+  const words = titleWords(novelName);
   const withoutArticle = words[0] === 'the' ? words.slice(1) : [];
   const slugs = [
     words.join(''),
@@ -23,13 +25,34 @@ export const fandomSlugCandidates = (novelName: string): string[] => {
   return [...new Set(slugs.filter(slug => slug.length > 1))];
 };
 
+/** Same key for a novel across sources, e.g. "The Novel (WN)" and "Novel". */
+export const fandomNovelKey = (novelName: string) => {
+  const words = titleWords(novelName);
+  const key = (words[0] === 'the' ? words.slice(1) : words).join('');
+  return key || novelName.trim().toLowerCase();
+};
+
 type SiteInfoResponse = {
   query?: { general?: { base?: string; mainpage?: string } };
 };
 
+const REQUEST_TIMEOUT_MS = 15000;
+
+export const fetchWithTimeout = async (url: string) => {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  try {
+    return await fetch(url, { signal: controller.signal });
+  } catch (error) {
+    throw controller.signal.aborted ? new Error('Request timed out') : error;
+  } finally {
+    clearTimeout(timer);
+  }
+};
+
 const getWikiMainPage = async (slug: string) => {
   try {
-    const res = await fetch(
+    const res = await fetchWithTimeout(
       `https://${slug}.fandom.com/api.php?action=query&meta=siteinfo&siprop=general&format=json`,
     );
     if (!res.ok) {
@@ -44,13 +67,10 @@ const getWikiMainPage = async (slug: string) => {
 };
 
 export const findFandomWiki = async (novelName: string) => {
-  for (const slug of fandomSlugCandidates(novelName)) {
-    const url = await getWikiMainPage(slug);
-    if (url) {
-      return url;
-    }
-  }
-  return undefined;
+  const found = await Promise.all(
+    fandomSlugCandidates(novelName).map(getWikiMainPage),
+  );
+  return found.find(url => url !== undefined);
 };
 
 const FANDOM_PAGE_URL =
@@ -105,6 +125,8 @@ export interface FandomImage {
   url: string;
   name?: string;
   caption?: string;
+  /** Embedded copy kept with a page saved for offline reading. */
+  savedUrl?: string;
 }
 
 export interface FandomPage {
@@ -120,7 +142,7 @@ export const isFandomImageUrl = (url: string) =>
 const fullImageUrl = (url: string) =>
   url.replace(/\/revision\/latest\/[^?]*/, '/revision/latest');
 
-const imageKey = (url: string) => fullImageUrl(url).split('?')[0];
+export const imageKey = (url: string) => fullImageUrl(url).split('?')[0];
 
 const decodeHtml = (text: string) =>
   text
@@ -177,7 +199,7 @@ type ParseResponse = {
 };
 
 const fetchJson = async <T>(url: string): Promise<T> => {
-  const res = await fetch(url);
+  const res = await fetchWithTimeout(url);
   if (!res.ok) {
     throw new Error(`HTTP ${res.status}`);
   }

@@ -10,7 +10,7 @@ import type { RootStackParamList } from '@navigators/types';
 import { ThemeColors } from '@theme/types';
 import { MaterialDesignIconName } from '@type/icon';
 import { showToast } from '@utils/showToast';
-import { fandomSearchUrl, findFandomWiki } from '../fandomApi';
+import { fandomNovelKey, fandomSearchUrl, findFandomWiki } from '../fandomApi';
 import FandomWikiDialog from './FandomWikiDialog';
 
 const FANDOM_WIKI_PREFIX = 'FANDOM_WIKI';
@@ -25,7 +25,7 @@ export interface WikiButtonProps {
 }
 
 export interface FandomWikiButtonProps {
-  novel: Pick<NovelInfo, 'name' | 'pluginId' | 'path'>;
+  novel: Pick<NovelInfo, 'name'>;
   theme: ThemeColors;
   /** The host screen's button, so this one matches its siblings. */
   Button: ComponentType<WikiButtonProps>;
@@ -34,8 +34,9 @@ export interface FandomWikiButtonProps {
 const FandomWikiButton = ({ novel, theme, Button }: FandomWikiButtonProps) => {
   const { navigate } =
     useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  // Keyed by title, not source, so the link survives migrating the novel.
   const [fandomUrl, setFandomUrl] = useMMKVString(
-    `${FANDOM_WIKI_PREFIX}_${novel.pluginId}_${novel.path}`,
+    `${FANDOM_WIKI_PREFIX}_${fandomNovelKey(novel.name)}`,
   );
   const [searching, setSearching] = useState(false);
   const dialog = useBoolean();
@@ -82,7 +83,7 @@ const FandomWikiButton = ({ novel, theme, Button }: FandomWikiButtonProps) => {
         theme={theme}
         onPress={handlePress}
         onLongPress={dialog.setTrue}
-        icon="book-open-page-variant-outline"
+        icon={searching ? 'timer-sand' : 'book-open-page-variant-outline'}
         label={getString('novelScreen.fandom.wiki')}
         color={fandomUrl ? theme.primary : undefined}
       />

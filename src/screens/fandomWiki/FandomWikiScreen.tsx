@@ -9,19 +9,27 @@ import {
   Appbar,
   ErrorScreenV2,
   LoadingScreenV2,
+  Menu,
   SafeAreaView,
 } from '@components';
 import { useBackHandler } from '@hooks';
 import { useTheme } from '@hooks/persisted';
 import { getString } from '@i18n/translations';
 import { ThemeColors } from '@theme/types';
+import { showToast } from '@utils/showToast';
 import {
   FandomPage,
-  fetchFandomPage,
   findFandomImageIndex,
   isFandomImageUrl,
   parseFandomUrl,
 } from './fandomApi';
+import {
+  loadFandomPage,
+  removeSavedPage,
+  savedPageKey,
+  savePageOffline,
+  useSavedPages,
+} from './offlinePages';
 import { FandomWikiScreenProps } from './types';
 import { buildWikiHtml } from './wikiHtml';
 
@@ -68,7 +76,7 @@ const FandomWikiScreen = ({ route, navigation }: FandomWikiScreenProps) => {
     if (result) {
       return;
     }
-    fetchFandomPage(currentUrl).then(
+    loadFandomPage(currentUrl).then(
       loaded =>
         setResults(prev => ({ ...prev, [currentUrl]: { page: loaded } })),
       error => setResults(prev => ({ ...prev, [currentUrl]: { error } })),
@@ -96,6 +104,38 @@ const FandomWikiScreen = ({ route, navigation }: FandomWikiScreenProps) => {
   );
 
   const shownUrl = page?.url ?? currentUrl;
+
+  const savedPages = useSavedPages();
+  const pageKey = page ? savedPageKey(page.url) : undefined;
+  const isSaved = !!pageKey && !!savedPages[pageKey];
+  const [saving, setSaving] = useState(false);
+  const [menuVisible, setMenuVisible] = useState(false);
+
+  const toggleSaved = async () => {
+    if (!page || !pageKey || saving) {
+      return;
+    }
+    if (isSaved) {
+      await removeSavedPage(pageKey);
+      showToast(getString('novelScreen.fandom.savedRemoved'));
+      return;
+    }
+    setSaving(true);
+    showToast(getString('novelScreen.fandom.saving'));
+    try {
+      await savePageOffline(page);
+      showToast(getString('novelScreen.fandom.saved'));
+    } catch {
+      showToast(getString('novelScreen.fandom.saveFailed'));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const runMenuAction = (action: () => void) => {
+    setMenuVisible(false);
+    action();
+  };
 
   const handleRequest = useCallback(
     (from: FandomPage, { url }: ShouldStartLoadRequest) => {
@@ -178,17 +218,51 @@ const FandomWikiScreen = ({ route, navigation }: FandomWikiScreenProps) => {
         mode="small"
       >
         <PaperAppbar.Action
-          icon="share-variant"
-          iconColor={theme.onSurface}
-          accessibilityLabel={getString('webview.share')}
-          onPress={() => Share.share({ message: shownUrl })}
+          icon={
+            saving
+              ? 'progress-download'
+              : isSaved
+                ? 'download-circle'
+                : 'download-circle-outline'
+          }
+          iconColor={isSaved ? theme.primary : theme.onSurface}
+          accessibilityLabel={getString(
+            isSaved
+              ? 'novelScreen.fandom.removeSaved'
+              : 'novelScreen.fandom.savePage',
+          )}
+          disabled={!pageKey}
+          onPress={toggleSaved}
         />
-        <PaperAppbar.Action
-          icon="open-in-new"
-          iconColor={theme.onSurface}
-          accessibilityLabel={getString('webview.openInBrowser')}
-          onPress={() => Linking.openURL(shownUrl)}
-        />
+        <Menu
+          visible={menuVisible}
+          onDismiss={() => setMenuVisible(false)}
+          anchor={
+            <PaperAppbar.Action
+              icon="dots-vertical"
+              iconColor={theme.onSurface}
+              accessibilityLabel={getString('common.moreOptions')}
+              onPress={() => setMenuVisible(true)}
+            />
+          }
+        >
+          <Menu.Item
+            title={getString('novelScreen.fandom.savedPages')}
+            onPress={() =>
+              runMenuAction(() => navigation.navigate('FandomSavedPages'))
+            }
+          />
+          <Menu.Item
+            title={getString('webview.share')}
+            onPress={() =>
+              runMenuAction(() => Share.share({ message: shownUrl }))
+            }
+          />
+          <Menu.Item
+            title={getString('webview.openInBrowser')}
+            onPress={() => runMenuAction(() => Linking.openURL(shownUrl))}
+          />
+        </Menu>
       </Appbar>
       <View style={styles.fill}>
         {history.slice(firstMounted).map((url, offset) => {

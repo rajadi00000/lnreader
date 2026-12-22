@@ -11,6 +11,7 @@ export type FandomWikiParamList = {
     images: FandomImage[];
     index: number;
   };
+  FandomSavedPages: undefined;
 };
 
 export type FandomWikiScreenProps = NativeStackScreenProps<
@@ -20,4 +21,8 @@ export type FandomWikiScreenProps = NativeStackScreenProps<
 export type WikiImageViewerProps = NativeStackScreenProps<
   RootStackParamList,
   'WikiImageViewer'
+>;
+export type FandomSavedPagesProps = NativeStackScreenProps<
+  RootStackParamList,
+  'FandomSavedPages'
 >;
