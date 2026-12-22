@@ -10,10 +10,12 @@ import type { RootStackParamList } from '@navigators/types';
 import { ThemeColors } from '@theme/types';
 import { MaterialDesignIconName } from '@type/icon';
 import { showToast } from '@utils/showToast';
-import { fandomNovelKey, fandomSearchUrl, findFandomWiki } from '../fandomApi';
+import {
+  fandomSearchUrl,
+  fandomWikiLinkKey,
+  findFandomWiki,
+} from '../fandomApi';
 import FandomWikiDialog from './FandomWikiDialog';
-
-const FANDOM_WIKI_PREFIX = 'FANDOM_WIKI';
 
 export interface WikiButtonProps {
   onPress: () => void;
@@ -34,9 +36,8 @@ export interface FandomWikiButtonProps {
 const FandomWikiButton = ({ novel, theme, Button }: FandomWikiButtonProps) => {
   const { navigate } =
     useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-  // Keyed by title, not source, so the link survives migrating the novel.
   const [fandomUrl, setFandomUrl] = useMMKVString(
-    `${FANDOM_WIKI_PREFIX}_${fandomNovelKey(novel.name)}`,
+    fandomWikiLinkKey(novel.name),
   );
   const [searching, setSearching] = useState(false);
   const dialog = useBoolean();

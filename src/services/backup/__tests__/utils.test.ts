@@ -25,6 +25,10 @@ import {
 } from '../utils';
 import { createArchiveBackupSource } from '../backupSource';
 import type { BackupOptions } from '../options';
+import {
+  backupSavedPages,
+  restoreSavedPages,
+} from '@screens/fandomWiki/offlinePages';
 
 jest.mock('@database/queries/NovelQueries', () => ({
   _restoreNovelsAndChapters: jest.fn(),
@@ -87,11 +91,18 @@ jest.mock('@utils/Storages', () => ({
   ROOT_STORAGE: '/storage',
 }));
 
+jest.mock('@screens/fandomWiki/offlinePages', () => ({
+  SAVED_PAGES_KEY: 'FANDOM_SAVED_PAGES',
+  backupSavedPages: jest.fn(),
+  restoreSavedPages: jest.fn(),
+}));
+
 const pluginOnlyOptions: BackupOptions = {
   library: false,
   settings: false,
   plugins: true,
   downloadedFiles: false,
+  fandomWiki: false,
 };
 
 describe('selective backup data', () => {
@@ -127,7 +138,7 @@ describe('selective backup data', () => {
     expect(NativeFile.writeFile).toHaveBeenCalledWith(
       '/cache/Version.json',
       expect.stringContaining(
-        '"sections":{"library":false,"settings":false,"plugins":true,"downloadedFiles":false}',
+        '"sections":{"library":false,"settings":false,"plugins":true,"downloadedFiles":false,"fandomWiki":false}',
       ),
     );
     expect(getAllNovels).not.toHaveBeenCalled();
@@ -158,6 +169,7 @@ describe('selective backup data', () => {
       settings: true,
       plugins: false,
       downloadedFiles: false,
+      fandomWiki: false,
     });
 
     expect(NativeFile.writeFile).toHaveBeenCalledWith(
@@ -185,6 +197,7 @@ describe('selective backup data', () => {
             settings: true,
             plugins: false,
             downloadedFiles: false,
+            fandomWiki: false,
           },
         });
       }
@@ -214,6 +227,84 @@ describe('selective backup data', () => {
       'SELF_HOST_BACKUP',
       expect.anything(),
     );
+  });
+
+  it('backs up Fandom wiki links in their own section instead of the settings', async () => {
+    jest.mocked(NativeFile.writeFile).mockClear();
+    jest
+      .mocked(MMKVStorage.getAllKeys)
+      .mockReturnValue(['APP_SETTINGS', 'FANDOM_WIKI_shadowslave']);
+    jest
+      .mocked(MMKVStorage.getString)
+      .mockImplementation(key =>
+        key === 'FANDOM_WIKI_shadowslave'
+          ? 'https://shadowslave.fandom.com/wiki/Shadow_Slave_Wiki'
+          : key === 'APP_SETTINGS'
+            ? '{}'
+            : undefined,
+      );
+
+    await prepareBackupData('/cache', {
+      library: false,
+      settings: true,
+      plugins: false,
+      downloadedFiles: false,
+      fandomWiki: true,
+    });
+
+    expect(NativeFile.writeFile).toHaveBeenCalledWith(
+      '/cache/Setting.json',
+      JSON.stringify({ APP_SETTINGS: '{}' }),
+    );
+    expect(NativeFile.writeFile).toHaveBeenCalledWith(
+      '/cache/FandomWiki/Links.json',
+      JSON.stringify({
+        FANDOM_WIKI_shadowslave:
+          'https://shadowslave.fandom.com/wiki/Shadow_Slave_Wiki',
+      }),
+    );
+    expect(backupSavedPages).toHaveBeenCalledWith('/cache/FandomWiki');
+    jest.mocked(NativeFile.writeFile).mockClear();
+    jest.mocked(MMKVStorage.getAllKeys).mockReturnValue([]);
+    jest.mocked(MMKVStorage.getString).mockReset();
+  });
+
+  it('restores only valid Fandom wiki links', async () => {
+    jest.mocked(MMKVStorage.set).mockClear();
+    jest
+      .mocked(NativeFile.exists)
+      .mockImplementation(
+        async path =>
+          path.endsWith('/Version.json') ||
+          path.endsWith('/FandomWiki/Links.json'),
+      );
+    jest.mocked(NativeFile.readFile).mockImplementation(async path => {
+      if (path.endsWith('/Version.json')) {
+        return JSON.stringify({
+          appVersion: '2.1.0',
+          formatVersion: 2,
+          sections: { ...pluginOnlyOptions, plugins: false, fandomWiki: true },
+        });
+      }
+      return JSON.stringify({
+        FANDOM_WIKI_shadowslave: 'https://shadowslave.fandom.com/wiki/Sunny',
+        FANDOM_WIKI_evil: 'https://evil.example/wiki',
+        APP_SETTINGS: 'https://x.fandom.com/',
+      });
+    });
+
+    const result = await restoreData('/cache');
+
+    expect(MMKVStorage.set).toHaveBeenCalledTimes(1);
+    expect(MMKVStorage.set).toHaveBeenCalledWith(
+      'FANDOM_WIKI_shadowslave',
+      'https://shadowslave.fandom.com/wiki/Sunny',
+    );
+    expect(restoreSavedPages).toHaveBeenCalledWith(
+      expect.anything(),
+      'FandomWiki',
+    );
+    expect(result.failedSectionCount).toBe(0);
   });
 
   it('does not warn about sections intentionally omitted by the manifest', async () => {
@@ -254,6 +345,7 @@ describe('selective backup data', () => {
       settings: true,
       plugins: true,
       downloadedFiles: false,
+      fandomWiki: false,
     };
     jest
       .mocked(NativeFile.exists)
@@ -353,6 +445,7 @@ describe('selective backup data', () => {
       settings: false,
       plugins: false,
       downloadedFiles: false,
+      fandomWiki: false,
     });
 
     const novelWrite = jest
@@ -374,6 +467,7 @@ describe('selective backup data', () => {
       settings: false,
       plugins: false,
       downloadedFiles: false,
+      fandomWiki: false,
     };
     jest.mocked(NativeFile.readFile).mockImplementation(async path => {
       if (path.endsWith('/Version.json')) {
@@ -451,6 +545,7 @@ describe('selective backup data', () => {
       settings: false,
       plugins: false,
       downloadedFiles: false,
+      fandomWiki: false,
     };
 
     beforeEach(() => {
@@ -930,6 +1025,7 @@ describe('selective backup data', () => {
       settings: true,
       plugins: false,
       downloadedFiles: false,
+      fandomWiki: false,
     });
 
     const settingsWrite = jest
@@ -955,6 +1051,7 @@ describe('selective backup data', () => {
         settings: true,
         plugins: true,
         downloadedFiles: true,
+        fandomWiki: true,
       },
     });
   });
@@ -966,6 +1063,7 @@ describe('unsupported backup formats', () => {
     settings: true,
     plugins: true,
     downloadedFiles: false,
+    fandomWiki: false,
   };
   // The layout of a format 3 backup: novels are JSON arrays in batch files.
   const formatThreeManifest = JSON.stringify({
@@ -1206,6 +1304,7 @@ describe('restoring from an archive read in place', () => {
       settings: false,
       plugins: false,
       downloadedFiles: false,
+      fandomWiki: false,
     };
     const entries: Record<string, string> = {
       'Version.json': JSON.stringify({
@@ -1274,6 +1373,7 @@ describe('reading a backup in place against reading it unpacked', () => {
     settings: true,
     plugins: true,
     downloadedFiles: false,
+    fandomWiki: false,
   };
   const novel = (id: number, cover: string | null, path = `/novel-${id}`) =>
     JSON.stringify({
@@ -1515,7 +1615,7 @@ describe('LAST_READ_PREFIX reconciliation during restoreData', () => {
     novels,
     pluginsList,
   }: {
-    sections: BackupOptions;
+    sections: Omit<BackupOptions, 'fandomWiki'>;
     readTime?: string | null;
     settingsData?: Record<string, unknown>;
     novels?: {

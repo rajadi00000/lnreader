@@ -32,6 +32,12 @@ export const fandomNovelKey = (novelName: string) => {
   return key || novelName.trim().toLowerCase();
 };
 
+export const FANDOM_WIKI_LINK_PREFIX = 'FANDOM_WIKI_';
+
+// Keyed by title, not source, so the link survives migrating the novel.
+export const fandomWikiLinkKey = (novelName: string) =>
+  FANDOM_WIKI_LINK_PREFIX + fandomNovelKey(novelName);
+
 type SiteInfoResponse = {
   query?: { general?: { base?: string; mainpage?: string } };
 };

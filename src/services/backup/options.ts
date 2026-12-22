@@ -3,6 +3,7 @@ export type BackupOptions = {
   settings: boolean;
   plugins: boolean;
   downloadedFiles: boolean;
+  fandomWiki: boolean;
 };
 
 export const DEFAULT_BACKUP_OPTIONS: BackupOptions = {
@@ -10,6 +11,7 @@ export const DEFAULT_BACKUP_OPTIONS: BackupOptions = {
   settings: true,
   plugins: true,
   downloadedFiles: true,
+  fandomWiki: true,
 };
 
 export const resolveBackupOptions = (

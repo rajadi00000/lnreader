@@ -25,12 +25,14 @@ describe('backup options', () => {
         settings: true,
         plugins: false,
         downloadedFiles: true,
+        fandomWiki: true,
       }),
     ).toEqual({
       library: false,
       settings: true,
       plugins: false,
       downloadedFiles: false,
+      fandomWiki: true,
     });
   });
 
@@ -41,6 +43,7 @@ describe('backup options', () => {
         settings: false,
         plugins: false,
         downloadedFiles: false,
+        fandomWiki: false,
       }),
     ).toBe(false);
   });
@@ -52,6 +55,7 @@ describe('backup options', () => {
         settings: true,
         plugins: true,
         downloadedFiles: false,
+        fandomWiki: true,
       }),
     ).toEqual([
       {

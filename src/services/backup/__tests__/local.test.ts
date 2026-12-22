@@ -66,6 +66,7 @@ describe('local selective backup', () => {
         settings: true,
         plugins: true,
         downloadedFiles: false,
+        fandomWiki: true,
       },
     });
 
@@ -74,6 +75,7 @@ describe('local selective backup', () => {
       settings: true,
       plugins: true,
       downloadedFiles: false,
+      fandomWiki: true,
     });
     expect(NativeZipArchive.zip).toHaveBeenCalledWith(
       '/storage/Plugins',
@@ -116,6 +118,7 @@ describe('local selective backup', () => {
         settings: true,
         plugins: true,
         downloadedFiles: true,
+        fandomWiki: true,
       },
     });
 
@@ -154,6 +157,7 @@ const withPlugins = {
   settings: true,
   plugins: true,
   downloadedFiles: false,
+  fandomWiki: true,
 };
 
 describe('local restore', () => {

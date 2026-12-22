@@ -203,7 +203,9 @@
       "plugins": "Plugins",
       "pluginsDescription": "Installed source plugin files.",
       "downloadedFiles": "Downloaded chapters",
-      "downloadedFilesDescription": "Downloaded chapter content for offline reading. This may be large."
+      "downloadedFilesDescription": "Downloaded chapter content for offline reading. This may be large.",
+      "fandomWiki": "Fandom wiki",
+      "fandomWikiDescription": "Wiki links set for novels and wiki pages saved for offline reading."
     },
     "preparingData": "Preparing Data",
     "preparingSelectedFiles": "Preparing selected files",

@@ -30,6 +30,7 @@ const savedOptions: BackupOptions = {
   settings: true,
   plugins: false,
   downloadedFiles: false,
+  fandomWiki: false,
 };
 const destinationUri = 'file://backup.zip';
 const updateProgress = jest.fn();

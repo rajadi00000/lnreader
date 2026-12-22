@@ -2,6 +2,7 @@ import { useMMKVObject } from 'react-native-mmkv';
 import NativeFile from '@modules/native-file';
 import { getMMKVObject, MMKVStorage, setMMKVObject } from '@utils/mmkv/mmkv';
 import { ROOT_STORAGE } from '@utils/Storages';
+import type { BackupSource } from '@services/backup/backupSource';
 import {
   FandomPage,
   fetchFandomPage,
@@ -11,8 +12,9 @@ import {
   parseFandomUrl,
 } from './fandomApi';
 
-const SAVED_PAGES_KEY = 'FANDOM_SAVED_PAGES';
+export const SAVED_PAGES_KEY = 'FANDOM_SAVED_PAGES';
 const SAVED_PAGES_DIR = `${ROOT_STORAGE}/FandomWiki`;
+const SAVED_PAGES_BACKUP_INDEX = 'Pages.json';
 const IMAGE_DOWNLOAD_CONCURRENCY = 4;
 
 export interface SavedPageInfo {
@@ -49,6 +51,8 @@ const hash = (text: string) => {
   }
   return (value >>> 0).toString(36);
 };
+
+const pageFileName = (key: string) => `${hash(key)}.json`;
 
 const deleteFile = async (path: string) => {
   try {
@@ -126,7 +130,7 @@ export const savePageOffline = async (page: FandomPage) => {
   }
   const offline = await embedImages(page);
   await NativeFile.mkdir(SAVED_PAGES_DIR);
-  const file = `${SAVED_PAGES_DIR}/${hash(key)}.json`;
+  const file = `${SAVED_PAGES_DIR}/${pageFileName(key)}`;
   await NativeFile.writeFile(file, JSON.stringify(offline));
   const size = await NativeFile.fileSize(file);
   setSavedPages({
@@ -140,6 +144,78 @@ export const savePageOffline = async (page: FandomPage) => {
       savedAt: Date.now(),
     },
   });
+};
+
+/** Copies the saved pages into `dir`, listed in an index file there. */
+export const backupSavedPages = async (dir: string) => {
+  const pages = Object.values(getSavedPages());
+  if (pages.length === 0) {
+    return;
+  }
+  await NativeFile.mkdir(dir);
+  const backedUp: SavedPageInfo[] = [];
+  for (const page of pages) {
+    try {
+      await NativeFile.copyFile(page.file, `${dir}/${pageFileName(page.key)}`);
+      backedUp.push(page);
+    } catch {
+      // Its offline copy is gone; the page still opens online.
+    }
+  }
+  await NativeFile.writeFile(
+    `${dir}/${SAVED_PAGES_BACKUP_INDEX}`,
+    JSON.stringify(backedUp),
+  );
+};
+
+/**
+ * Restores pages written by `backupSavedPages` into `dir` of a backup, next to
+ * the pages already saved. Throws after restoring what it can if any fail.
+ */
+export const restoreSavedPages = async (source: BackupSource, dir: string) => {
+  const indexPath = `${dir}/${SAVED_PAGES_BACKUP_INDEX}`;
+  if (!(await source.exists(indexPath))) {
+    return;
+  }
+  const backedUp: unknown = JSON.parse(await source.readFile(indexPath));
+  if (!Array.isArray(backedUp)) {
+    throw new Error('Invalid saved wiki pages');
+  }
+  await NativeFile.mkdir(SAVED_PAGES_DIR);
+  const restored: SavedPages = {};
+  let failed = false;
+  for (const page of backedUp as (Partial<SavedPageInfo> | null)[]) {
+    const { key: backupKey, title, url, savedAt } = page ?? {};
+    const key = typeof url === 'string' ? savedPageKey(url) : undefined;
+    if (
+      !key ||
+      typeof url !== 'string' ||
+      typeof backupKey !== 'string' ||
+      typeof title !== 'string'
+    ) {
+      failed = true;
+      continue;
+    }
+    const file = `${SAVED_PAGES_DIR}/${pageFileName(key)}`;
+    try {
+      // Backup file names are hashes, so the entry cannot point outside `dir`.
+      await source.takeFile(`${dir}/${pageFileName(backupKey)}`, file);
+      restored[key] = {
+        key,
+        title,
+        url,
+        file,
+        size: await NativeFile.fileSize(file),
+        savedAt: typeof savedAt === 'number' ? savedAt : Date.now(),
+      };
+    } catch {
+      failed = true;
+    }
+  }
+  setSavedPages({ ...getSavedPages(), ...restored });
+  if (failed) {
+    throw new Error('Some saved wiki pages could not be restored');
+  }
 };
 
 export const removeSavedPage = async (key: string) => {

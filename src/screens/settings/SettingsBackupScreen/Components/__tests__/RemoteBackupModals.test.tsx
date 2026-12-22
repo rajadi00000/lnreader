@@ -172,6 +172,7 @@ describe('GoogleDriveModal', () => {
             settings: false,
             plugins: true,
             downloadedFiles: true,
+            fandomWiki: true,
           },
         },
       });
@@ -278,6 +279,7 @@ describe('WebDavModal', () => {
           settings: true,
           plugins: true,
           downloadedFiles: true,
+          fandomWiki: true,
         },
       },
     });

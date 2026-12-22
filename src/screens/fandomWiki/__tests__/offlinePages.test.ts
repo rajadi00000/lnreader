@@ -2,12 +2,15 @@ import NativeFile from '@modules/native-file';
 import { MMKVStorage } from '@utils/mmkv/mmkv';
 import { FandomPage } from '../fandomApi';
 import {
+  backupSavedPages,
   loadFandomPage,
   removeAllSavedPages,
   removeSavedPage,
+  restoreSavedPages,
   savedPageKey,
   savePageOffline,
 } from '../offlinePages';
+import { createFolderBackupSource } from '@services/backup/backupSource';
 
 const mockFetch = jest.fn();
 global.fetch = mockFetch;
@@ -57,6 +60,42 @@ describe('offline wiki pages', () => {
     jest
       .mocked(NativeFile.fileSize)
       .mockImplementation(async path => files.get(path)?.length ?? 0);
+    jest.mocked(NativeFile.copyFile).mockImplementation(async (from, to) => {
+      files.set(to, files.get(from) ?? '');
+    });
+    jest.mocked(NativeFile.moveFile).mockImplementation(async (from, to) => {
+      files.set(to, files.get(from) ?? '');
+      files.delete(from);
+    });
+    jest
+      .mocked(NativeFile.exists)
+      .mockImplementation(async path => files.has(path));
+  });
+
+  it('restores backed up pages so they open offline on another device', async () => {
+    mockFetch.mockResolvedValue({ ok: false, status: 404 });
+    await savePageOffline(page);
+    await backupSavedPages('/backup/FandomWiki');
+
+    MMKVStorage.clearAll();
+    [...files.keys()]
+      .filter(path => !path.startsWith('/backup/'))
+      .forEach(path => files.delete(path));
+    mockFetch.mockReset();
+    mockFetch.mockRejectedValue(new Error('offline'));
+
+    await restoreSavedPages(createFolderBackupSource('/backup'), 'FandomWiki');
+
+    const loaded = await loadFandomPage(page.url);
+    expect(loaded.title).toBe('Sunny');
+    expect(mockFetch).not.toHaveBeenCalled();
+  });
+
+  it('skips restoring when the backup has no saved pages', async () => {
+    await expect(
+      restoreSavedPages(createFolderBackupSource('/backup'), 'FandomWiki'),
+    ).resolves.toBeUndefined();
+    expect(MMKVStorage.getString('FANDOM_SAVED_PAGES')).toBeUndefined();
   });
 
   it('keys pages by wiki and title however the link is written', () => {

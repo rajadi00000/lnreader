@@ -180,6 +180,8 @@ export interface StringMap {
   'backupScreen.options.pluginsDescription': 'string';
   'backupScreen.options.downloadedFiles': 'string';
   'backupScreen.options.downloadedFilesDescription': 'string';
+  'backupScreen.options.fandomWiki': 'string';
+  'backupScreen.options.fandomWikiDescription': 'string';
   'backupScreen.preparingData': 'string';
   'backupScreen.preparingSelectedFiles': 'string';
   'backupScreen.remote.backup': 'string';

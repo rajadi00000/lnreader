@@ -18,6 +18,7 @@ const OPTION_KEYS: BackupOptionKey[] = [
   'settings',
   'plugins',
   'downloadedFiles',
+  'fandomWiki',
 ];
 
 const OPTION_STRINGS: Record<
@@ -42,6 +43,10 @@ const OPTION_STRINGS: Record<
   downloadedFiles: {
     label: 'backupScreen.options.downloadedFiles',
     description: 'backupScreen.options.downloadedFilesDescription',
+  },
+  fandomWiki: {
+    label: 'backupScreen.options.fandomWiki',
+    description: 'backupScreen.options.fandomWikiDescription',
   },
 };
 
@@ -68,6 +73,7 @@ export const BackupOptionsList = ({
       settings: selected,
       plugins: selected,
       downloadedFiles: selected,
+      fandomWiki: selected,
     });
   }, [allSelected, onChange]);
 

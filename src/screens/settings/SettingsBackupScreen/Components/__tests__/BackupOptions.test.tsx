@@ -26,6 +26,7 @@ const allSelected: BackupOptions = {
   settings: true,
   plugins: true,
   downloadedFiles: true,
+  fandomWiki: true,
 };
 
 describe('BackupOptionsList', () => {
@@ -50,6 +51,7 @@ describe('BackupOptionsList', () => {
       settings: false,
       plugins: false,
       downloadedFiles: false,
+      fandomWiki: false,
     });
   });
 
@@ -74,6 +76,7 @@ describe('BackupOptionsList', () => {
       settings: true,
       plugins: true,
       downloadedFiles: false,
+      fandomWiki: true,
     });
   });
 

@@ -48,6 +48,17 @@ import {
 import { INSTALLED_PLUGINS_KEY } from '@plugins/pluginManager';
 import type { PluginItem } from '@plugins/types';
 import { createFolderBackupSource, type BackupSource } from './backupSource';
+import {
+  backupSavedPages,
+  restoreSavedPages,
+  SAVED_PAGES_KEY,
+} from '@screens/fandomWiki/offlinePages';
+import {
+  FANDOM_WIKI_LINK_PREFIX,
+  isFandomUrl,
+} from '@screens/fandomWiki/fandomApi';
+
+const FANDOM_WIKI_LINKS_FILE = 'Links.json';
 
 const APP_STORAGE_URI = 'file://' + ROOT_STORAGE;
 
@@ -345,11 +356,16 @@ const EXCLUDED_BACKUP_MMKV_KEYS = new Set([
   S3_BACKUP_CONFIG,
   LAST_UPDATE_TIME,
   INSTALLED_PLUGINS_KEY,
+  // Lists files on this device; the pages travel in the Fandom wiki section.
+  SAVED_PAGES_KEY,
 ]);
+
+const isFandomWikiLinkKey = (key: string) =>
+  key.startsWith(FANDOM_WIKI_LINK_PREFIX);
 
 const backupMMKVData = () => {
   const keys = MMKVStorage.getAllKeys().filter(
-    key => !EXCLUDED_BACKUP_MMKV_KEYS.has(key),
+    key => !EXCLUDED_BACKUP_MMKV_KEYS.has(key) && !isFandomWikiLinkKey(key),
   );
   const data = {} as any;
   for (const key of keys) {
@@ -487,6 +503,31 @@ export const prepareBackupData = async (
         cacheDirPath + '/' + BackupEntryName.PLUGIN_METADATA,
         MMKVStorage.getString(INSTALLED_PLUGINS_KEY) ?? '[]',
       );
+    } catch {
+      failedSectionCount++;
+    }
+  }
+
+  // Fandom wiki links and pages saved for offline reading
+  if (options.fandomWiki) {
+    try {
+      const fandomWikiDirPath =
+        cacheDirPath + '/' + BackupEntryName.FANDOM_WIKI;
+      const links: Record<string, string> = {};
+      for (const key of MMKVStorage.getAllKeys()) {
+        const url = isFandomWikiLinkKey(key)
+          ? MMKVStorage.getString(key)
+          : undefined;
+        if (url) {
+          links[key] = url;
+        }
+      }
+      await NativeFile.mkdir(fandomWikiDirPath);
+      await NativeFile.writeFile(
+        fandomWikiDirPath + '/' + FANDOM_WIKI_LINKS_FILE,
+        JSON.stringify(links),
+      );
+      await backupSavedPages(fandomWikiDirPath);
     } catch {
       failedSectionCount++;
     }
@@ -941,6 +982,32 @@ export const restoreData = async (
     });
   if (lastReadReconcileFailed) {
     failedSectionCount++;
+  }
+
+  // Fandom wiki links and pages saved for offline reading
+  if (manifest.sections.fandomWiki) {
+    try {
+      // Older backups keep the links in the settings instead.
+      const linksPath =
+        BackupEntryName.FANDOM_WIKI + '/' + FANDOM_WIKI_LINKS_FILE;
+      if (await source.exists(linksPath)) {
+        const links: unknown = JSON.parse(await source.readFile(linksPath));
+        for (const [key, url] of Object.entries(
+          links && typeof links === 'object' ? links : {},
+        )) {
+          if (
+            isFandomWikiLinkKey(key) &&
+            typeof url === 'string' &&
+            isFandomUrl(url)
+          ) {
+            MMKVStorage.set(key, url);
+          }
+        }
+      }
+      await restoreSavedPages(source, BackupEntryName.FANDOM_WIKI);
+    } catch {
+      failedSectionCount++;
+    }
   }
 
   // installed plugin registry

@@ -14,6 +14,7 @@ export enum BackupEntryName {
   PLUGIN_METADATA = 'Plugins.json',
   COVERS = 'Covers',
   NOVEL_AND_CHAPTERS = 'NovelAndChapters',
+  FANDOM_WIKI = 'FandomWiki',
 }
 
 export type BackupManifest = {
