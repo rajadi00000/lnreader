@@ -3,7 +3,7 @@ import { HelperText, TextInput } from 'react-native-paper';
 import { Dialog } from '@components';
 import { useTheme } from '@hooks/persisted';
 import { getString } from '@i18n/translations';
-import { isFandomUrl } from '@services/fandom';
+import { isFandomUrl } from '../fandomApi';
 
 interface FandomWikiDialogProps {
   fandomUrl?: string;

@@ -14,6 +14,7 @@ import { bookmarkChapter } from '@database/queries/ChapterQueries';
 import { useChapterContext } from '../ChapterContext';
 import { useNovelLayout } from '@screens/novel/NovelContext';
 import ReaderSearchbar from './ReaderSearchbar';
+import FandomWikiIconButton from '@screens/fandomWiki/components/FandomWikiIconButton';
 import { ReaderSearchResult } from '../types';
 import { getString } from '@i18n/translations';
 
@@ -142,6 +143,7 @@ const ReaderAppbar = ({
           color={searchVisible ? theme.primary : theme.onSurface}
           theme={theme}
         />
+        <FandomWikiIconButton novel={novel} theme={theme} />
         <IconButtonV2
           name={bookmarked ? 'bookmark' : 'bookmark-outline'}
           size={24}

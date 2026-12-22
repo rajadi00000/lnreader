@@ -1,4 +1,5 @@
 import { ChapterInfo, NovelInfo } from '@database/types';
+import type { FandomWikiParamList } from '@screens/fandomWiki/types';
 import {
   CompositeScreenProps,
   NavigatorScreenParams,
@@ -31,7 +32,7 @@ export type RootStackParamList = {
     isNovel?: boolean;
   };
   Upcoming: undefined;
-};
+} & FandomWikiParamList;
 
 export type BottomNavigatorParamList = {
   Library: undefined;
